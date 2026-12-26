@@ -55,12 +55,12 @@ h1{font-size:32px;line-height:1.05;margin:0}
 #msg{margin:0;text-align:center;min-height:46px}
 .big{width:100%;min-height:92px;font-size:28px;font-weight:800;border-radius:26px;box-shadow:0 6px 0 var(--deep)}
 .big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--deep)}
-#ready{display:grid;gap:12px}#ready label{display:flex;align-items:center;gap:12px}#cat{flex:1}
+#ready,#play{display:grid;gap:16px}#ready label{display:flex;align-items:center;gap:12px}#cat{flex:1}
 #award{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 </style>
 <p id="msg">Get your team to say the word without saying any part of it. Then pass the phone to the other team.</p>
 <section id="ready"><label for="cat">Words <select id="cat"></select></label><button class="big" id="start">Start round</button><button id="undo" hidden>Undo last point</button></section>
-<section id="play" hidden><button class="big" id="next">Got it! Next word</button></section>
+<section id="play" hidden><button class="big" id="next">Got it! Next word</button><button id="skip">Skip</button></section>
 <section id="award" hidden><button class="big" data-t="0">Team 1</button><button class="big" data-t="1">Team 2</button></section>
 </main>
 <script>
@@ -130,7 +130,7 @@ function boil(){
   b.forEach(x=>x.disabled=true);setTimeout(()=>b.forEach(x=>x.disabled=false),1000);
 }
 function home(m){clearTimeout(timer);player.pause();$('kettle').classList.remove('boil');$('word').textContent=won()<0?'Ready?':`Team ${won()+1} wins!`;$('msg').textContent=m;show('ready');paint()}
-$('start').onclick=start;$('next').onclick=word;
+$('start').onclick=start;$('next').onclick=$('skip').onclick=word;
 $('award').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;last=+t;score[last]++;home(won()<0?`Point to Team ${last+1}. First to ${GOAL} wins.`:'Nicely brewed.')};
 $('undo').onclick=()=>{score[last]--;last=null;home('Point removed.')};
 $('reset').onclick=()=>{score=[0,0];last=null;home('Get your team to say the word without saying any part of it. Then pass the phone to the other team.')};
