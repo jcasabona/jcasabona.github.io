@@ -74,7 +74,8 @@ const W={
 "People and events":"babysitter,surprise party,best man,job interview,lifeguard,class reunion,magician,snow day,detective,first date,referee,garage band,pirate,talent show,mail carrier,parade,astronaut,family photo,next-door neighbor,costume contest,plumber,graduation,wedding toast,firefighter,spelling bee,crossing guard,yoga class,ventriloquist,book club,substitute teacher,game night,tooth fairy,beekeeper,blind date,open house,marathon,tailor,karaoke,fire drill,twin"
 };
 const $=i=>document.getElementById(i),GOAL=7;
-let score=[0,0],last=null,deck=[],deckCat='',ac,timer,t0,len,lock;
+let score=[0,0],last=null,deck=[],deckCat='',timer,url,lock;
+const player=new Audio();
 const names=['Everything',...Object.keys(W)];
 $('cat').innerHTML=names.map(n=>`<option>${n}</option>`).join('');
 const show=id=>['ready','play','award'].forEach(x=>$(x).hidden=x!==id);
@@ -88,37 +89,38 @@ function word(){
   }
   $('word').textContent=deck.pop();
 }
-function tone(f,d,type,vol,to){
-  if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;
-  o.type=type;o.frequency.setValueAtTime(f,n);if(to)o.frequency.linearRampToValueAtTime(to,n+d*.4);
-  g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+d);
-  o.connect(g).connect(ac.destination);o.start();o.stop(n+d);
-}
-function tick(){
-  const left=len-(performance.now()-t0);
-  if(left<=20)return boil();
-  if(left>10020){timer=setTimeout(tick,left-10000);return}
-  tone(820,.07,'square',.25);
-  timer=setTimeout(tick,Math.min(500,left));
-}
-function whistle(){
-  if(!ac)return;const n=ac.currentTime,g=ac.createGain();
-  g.gain.setValueAtTime(.001,n);g.gain.linearRampToValueAtTime(.35,n+.5);g.gain.setValueAtTime(.35,n+2);g.gain.linearRampToValueAtTime(.001,n+2.5);
-  g.connect(ac.destination);
-  for(const f of [2300,2345]){const o=ac.createOscillator();o.frequency.setValueAtTime(f*.45,n);o.frequency.exponentialRampToValueAtTime(f,n+.7);o.connect(g);o.start(n);o.stop(n+2.5)}
+// One track per round: silence, ticks for the last 10 seconds, then the whistle.
+// It starts inside the tap, so phone browsers allow it to play.
+function track(ms){
+  const R=16000,end=ms/1000,n=Math.ceil((end+2.5)*R),b=new ArrayBuffer(44+n*2),v=new DataView(b),d=new Int16Array(b,44);
+  const str=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+  str(0,'RIFF');v.setUint32(4,36+n*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,R,true);v.setUint32(28,R*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*2,true);
+  for(let k=0;k<20;k++){
+    const at=Math.floor((end-10+k*.5)*R);
+    for(let i=0;i<R*.07;i++)d[at+i]=16000*Math.exp(-i/R*50)*Math.sign(Math.sin(2*Math.PI*820*i/R));
+  }
+  const at=Math.floor(end*R);let p1=0,p2=0;
+  for(let i=0;at+i<n;i++){
+    const t=i/R,k=.45**(1-Math.min(1,t/.7)),g=Math.max(0,Math.min(1,t/.5,(2.5-t)/.5));
+    p1+=2*Math.PI*2300*k/R;p2+=2*Math.PI*2345*k/R;
+    d[at+i]=14000*g*(Math.sin(p1)+Math.sin(p2));
+  }
+  return new Blob([b],{type:'audio/wav'});
 }
 function start(){
   if(won()>=0)score=[0,0];
   last=null;paint();
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   try{navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
   clearTimeout(timer);$('kettle').classList.remove('boil');
   $('msg').textContent="Don't be holding the phone when the kettle whistles.";
-  word();show('play');len=40000+Math.random()*35000;t0=performance.now();tick();
+  word();show('play');
+  const len=40000+Math.random()*35000;
+  if(url)URL.revokeObjectURL(url);
+  player.src=url=URL.createObjectURL(track(len));player.play().catch(()=>{$('msg').textContent='Sound was blocked by your browser. Watch for the steam!'});
+  timer=setTimeout(boil,len);
 }
 function boil(){
-  whistle();
   try{navigator.vibrate?.([300,100,500])}catch(e){}
   lock?.release?.().catch(()=>{});lock=null;
   $('kettle').classList.add('boil');
@@ -127,7 +129,7 @@ function boil(){
   const b=[...document.querySelectorAll('#award button')];
   b.forEach(x=>x.disabled=true);setTimeout(()=>b.forEach(x=>x.disabled=false),1000);
 }
-function home(m){clearTimeout(timer);$('kettle').classList.remove('boil');$('word').textContent=won()<0?'Ready?':`Team ${won()+1} wins!`;$('msg').textContent=m;show('ready');paint()}
+function home(m){clearTimeout(timer);player.pause();$('kettle').classList.remove('boil');$('word').textContent=won()<0?'Ready?':`Team ${won()+1} wins!`;$('msg').textContent=m;show('ready');paint()}
 $('start').onclick=start;$('next').onclick=word;
 $('award').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;last=+t;score[last]++;home(won()<0?`Point to Team ${last+1}. First to ${GOAL} wins.`:'Nicely brewed.')};
 $('undo').onclick=()=>{score[last]--;last=null;home('Point removed.')};
