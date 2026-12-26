@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kettle Talk</title>
+<meta name="claude:search" content="A pass-the-phone party word game for two teams. Describe the word on the kettle, pass the phone, and don't be holding it when the kettle whistles. Has categories, a hidden random timer that ticks for the last ten seconds, and scoring to seven. Bright teal with a red enamel kettle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#0f8b8d;--deep:#0a5f66;--ink:#fff;--red:#d8392b;--dark:#8f1f1a;--cream:#fff3d6;--text:#3a1210}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.35 "Baloo 2",system-ui,sans-serif;overflow-x:clip;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button,select{font:inherit;color:var(--text);background:var(--cream);border:0;border-radius:18px;min-height:48px;padding:8px 16px}
+button{cursor:pointer}button:disabled{opacity:.5}
+:focus-visible{outline:4px solid #fff;outline-offset:3px}
+[hidden]{display:none!important}
+main{min-height:100%;max-width:560px;margin:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:32px;line-height:1.05;margin:0}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.score div{background:var(--deep);border-radius:18px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center}
+.score b{font-size:34px;line-height:1}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Kettle Talk</h1><button id="reset">New game</button></header>
+<section class="score" aria-label="Score, first to 7 wins"><div>Team 1 <b id="s0">0</b></div><div>Team 2 <b id="s1">0</b></div></section>
+
+<style>
+.kettle{position:relative;flex:1;min-height:290px;display:grid;place-items:center}
+.kettle svg{position:absolute;inset:0;width:100%;height:100%}
+#word{position:relative;margin-top:22%;width:66%;text-align:center;font-weight:800;font-size:clamp(28px,9vw,46px);line-height:1.02;text-wrap:balance}
+.steam{opacity:0}.boil .steam{opacity:1}
+.boil svg{animation:shake .12s linear 12 alternate}
+@keyframes shake{from{transform:translateX(-5px)}to{transform:translateX(5px)}}
+</style>
+<section class="kettle" id="kettle">
+<svg viewBox="0 0 400 360" aria-hidden="true">
+<g class="steam" fill="#d9f3ef"><circle cx="26" cy="112" r="20"/><circle cx="48" cy="78" r="27"/><circle cx="24" cy="42" r="23"/><circle cx="66" cy="28" r="18"/></g>
+<ellipse cx="205" cy="340" rx="165" ry="14" fill="#0a5f66"/>
+<path d="M118 120C118 10 292 10 292 120" fill="none" stroke="#3a1210" stroke-width="20" stroke-linecap="round"/>
+<path d="M75 235C48 215 58 165 28 142L54 124C88 142 92 176 118 188Z" fill="#8f1f1a"/>
+<path d="M205 108C315 108 372 190 372 270C372 325 345 338 300 338H110C65 338 38 325 38 270C38 190 95 108 205 108Z" fill="#d8392b"/>
+<path d="M372 270C372 325 345 338 300 338H110C65 338 38 325 38 285C90 318 300 325 372 270Z" fill="#8f1f1a"/>
+<path d="M78 205C94 166 122 145 156 135" fill="none" stroke="#ff9180" stroke-width="10" stroke-linecap="round"/>
+<ellipse cx="205" cy="112" rx="70" ry="13" fill="#8f1f1a"/><circle cx="205" cy="92" r="14" fill="#fff3d6"/>
+</svg>
+<div id="word" aria-live="polite">Ready?</div>
+</section>
+
+<style>
+#msg{margin:0;text-align:center;min-height:46px}
+.big{width:100%;min-height:92px;font-size:28px;font-weight:800;border-radius:26px;box-shadow:0 6px 0 var(--deep)}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 var(--deep)}
+#ready{display:grid;gap:12px}#ready label{display:flex;align-items:center;gap:12px}#cat{flex:1}
+#award{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+<p id="msg">Get your team to say the word without saying any part of it. Then pass the phone to the other team.</p>
+<section id="ready"><label for="cat">Words <select id="cat"></select></label><button class="big" id="start">Start round</button><button id="undo" hidden>Undo last point</button></section>
+<section id="play" hidden><button class="big" id="next">Got it! Next word</button></section>
+<section id="award" hidden><button class="big" data-t="0">Team 1</button><button class="big" data-t="1">Team 2</button></section>
+</main>
+<script>
+{
+const W={
+"Food and drink":"grilled cheese,maple syrup,pickle jar,birthday cake,spaghetti,leftovers,food truck,popcorn,hot sauce,ice cream cone,scrambled eggs,peanut butter,coffee break,avocado toast,garlic bread,lemonade stand,fortune cookie,meatball,cotton candy,chopsticks,brown bag lunch,burnt toast,cheese platter,watermelon,pancake stack,secret recipe,midnight snack,gravy boat,oatmeal,cinnamon roll,potluck,onion rings,deviled eggs,smoothie,wedding cake,bacon,drive-through,salad dressing,taste test,marshmallow",
+"Around the house":"junk drawer,ceiling fan,laundry basket,remote control,doorbell,shower curtain,vacuum cleaner,light switch,spare key,welcome mat,lawn mower,smoke detector,alarm clock,bunk bed,garage sale,toilet paper,extension cord,bookshelf,dishwasher,throw pillow,mailbox,duct tape,leaky faucet,garden hose,picture frame,rocking chair,step ladder,trash day,coat hanger,night light,attic,measuring tape,window blinds,ironing board,flashlight,houseplant,bubble wrap,lost sock,fireplace,paint roller",
+"Out and about":"traffic jam,boarding pass,roller coaster,parking ticket,road trip,library card,farmers market,window seat,car wash,escalator,campfire,lost luggage,souvenir,gas station,sleeping bag,ferry,crosswalk,museum,tour guide,hotel lobby,speed bump,lighthouse,passport photo,picnic blanket,elevator,waterfall,taxi,flat tire,sand castle,bus stop,hiking boots,street performer,toll booth,vending machine,petting zoo,haunted house,skyscraper,dentist,revolving door,waiting room",
+"Animals and nature":"porcupine,thunderstorm,beehive,quicksand,hibernate,goldfish,rainbow,peacock,volcano,spider web,octopus,avalanche,woodpecker,sunburn,guard dog,tadpole,full moon,flamingo,poison ivy,snowflake,kangaroo,earthquake,hamster wheel,bird bath,cactus,jellyfish,puddle,sloth,shooting star,feather,camel,tornado,ladybug,mud,skunk,coral reef,wolf pack,seashell,chameleon,autumn leaves",
+"Actions and sayings":"piece of cake,break the ice,sleepwalk,hold your breath,spill the beans,tie your shoes,cold feet,parallel park,hit the road,eavesdrop,second wind,juggle,under the weather,raise your hand,procrastinate,call it a day,hiccup,wild goose chase,stand in line,daydream,cut corners,tiptoe,back to square one,whistle,last straw,arm wrestle,on thin ice,yawn,blow out candles,long story short,hitchhike,photobomb,bite your tongue,high five,sneeze,lose your keys,in a pickle,apologize,rain check,belly flop",
+"People and events":"babysitter,surprise party,best man,job interview,lifeguard,class reunion,magician,snow day,detective,first date,referee,garage band,pirate,talent show,mail carrier,parade,astronaut,family photo,next-door neighbor,costume contest,plumber,graduation,wedding toast,firefighter,spelling bee,crossing guard,yoga class,ventriloquist,book club,substitute teacher,game night,tooth fairy,beekeeper,blind date,open house,marathon,tailor,karaoke,fire drill,twin"
+};
+const $=i=>document.getElementById(i),GOAL=7;
+let score=[0,0],last=null,deck=[],deckCat='',ac,timer,t0,len,lock;
+const names=['Everything',...Object.keys(W)];
+$('cat').innerHTML=names.map(n=>`<option>${n}</option>`).join('');
+const show=id=>['ready','play','award'].forEach(x=>$(x).hidden=x!==id);
+const won=()=>score.findIndex(s=>s>=GOAL);
+function paint(){$('s0').textContent=score[0];$('s1').textContent=score[1];$('undo').hidden=last===null;$('start').textContent=won()<0?'Start round':'Play again'}
+function word(){
+  const c=$('cat').value;
+  if(!deck.length||deckCat!==c){
+    deck=(c==='Everything'?Object.values(W):[W[c]]).join(',').split(',');deckCat=c;
+    for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+  }
+  $('word').textContent=deck.pop();
+}
+function tone(f,d,type,vol,to){
+  if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime;
+  o.type=type;o.frequency.setValueAtTime(f,n);if(to)o.frequency.linearRampToValueAtTime(to,n+d*.4);
+  g.gain.setValueAtTime(vol,n);g.gain.exponentialRampToValueAtTime(.001,n+d);
+  o.connect(g).connect(ac.destination);o.start();o.stop(n+d);
+}
+function tick(){
+  const left=len-(performance.now()-t0);
+  if(left<=20)return boil();
+  if(left>10020){timer=setTimeout(tick,left-10000);return}
+  tone(820,.07,'square',.25);
+  timer=setTimeout(tick,Math.min(500,left));
+}
+function whistle(){
+  if(!ac)return;const n=ac.currentTime,g=ac.createGain();
+  g.gain.setValueAtTime(.001,n);g.gain.linearRampToValueAtTime(.35,n+.5);g.gain.setValueAtTime(.35,n+2);g.gain.linearRampToValueAtTime(.001,n+2.5);
+  g.connect(ac.destination);
+  for(const f of [2300,2345]){const o=ac.createOscillator();o.frequency.setValueAtTime(f*.45,n);o.frequency.exponentialRampToValueAtTime(f,n+.7);o.connect(g);o.start(n);o.stop(n+2.5)}
+}
+function start(){
+  if(won()>=0)score=[0,0];
+  last=null;paint();
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
+  try{navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
+  clearTimeout(timer);$('kettle').classList.remove('boil');
+  $('msg').textContent="Don't be holding the phone when the kettle whistles.";
+  word();show('play');len=40000+Math.random()*35000;t0=performance.now();tick();
+}
+function boil(){
+  whistle();
+  try{navigator.vibrate?.([300,100,500])}catch(e){}
+  lock?.release?.().catch(()=>{});lock=null;
+  $('kettle').classList.add('boil');
+  $('msg').textContent='Boiled over! The team not holding the phone scores. Who gets the point?';
+  show('award');
+  const b=[...document.querySelectorAll('#award button')];
+  b.forEach(x=>x.disabled=true);setTimeout(()=>b.forEach(x=>x.disabled=false),1000);
+}
+function home(m){clearTimeout(timer);$('kettle').classList.remove('boil');$('word').textContent=won()<0?'Ready?':`Team ${won()+1} wins!`;$('msg').textContent=m;show('ready');paint()}
+$('start').onclick=start;$('next').onclick=word;
+$('award').onclick=e=>{const t=e.target.dataset.t;if(t===undefined)return;last=+t;score[last]++;home(won()<0?`Point to Team ${last+1}. First to ${GOAL} wins.`:'Nicely brewed.')};
+$('undo').onclick=()=>{score[last]--;last=null;home('Point removed.')};
+$('reset').onclick=()=>{score=[0,0];last=null;home('Get your team to say the word without saying any part of it. Then pass the phone to the other team.')};
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({score,cat:$('cat').value}));
+const boot=d=>{if(Array.isArray(d?.score)){score=d.score;if(names.includes(d.cat))$('cat').value=d.cat;home('First to '+GOAL+' wins.')}else paint()};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}
+</script>
+</body>
+</html>
